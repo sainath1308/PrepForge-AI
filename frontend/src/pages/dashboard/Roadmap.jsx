@@ -1,3 +1,4 @@
+import { verifyAndSave } from '../../lib/groqKey';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -238,7 +239,7 @@ const Roadmap = () => {
                     </div>
                 </div>
 
-                {generationError && <p role="alert" className="text-red-400">{generationError}</p>}
+                {generationError && <p role="alert" className="text-red-400">{generationError} <Link className="underline" to="/dashboard/settings">Check key in Settings</Link></p>}
                 <div className="mt-10 flex justify-center">
                     <Button
                         size="lg"
@@ -464,7 +465,7 @@ const Roadmap = () => {
                                     </p>
                                 </div>
 
-                                {generationError && <p role="alert" className="text-sm text-red-400">{generationError}</p>}
+                                {generationError && <p role="alert" className="text-sm text-red-400">{generationError} <Link className="underline" to="/dashboard/settings">Check key in Settings</Link></p>}
                                 <div className="flex gap-3 justify-end">
                                     <Button
                                         variant="outline"
@@ -472,20 +473,23 @@ const Roadmap = () => {
                                     >
                                         Dismiss
                                     </Button>
-                                    <Button disabled={loading} onClick={() => {
+                                    <Button disabled={loading} onClick={async () => {
                                         const input = document.getElementById('groq-key-input');
                                         const key = input.value.trim();
                                         try {
                                             if (key) {
-                                                localStorage.setItem('groq_api_key', key);
+                                                setLoading(true);
+                                                setGenerationError('');
+                                                await verifyAndSave(key);
                                                 setSavedKey(true);
                                                 input.value = '';
                                             } else if (!localStorage.getItem('groq_api_key')?.trim()) {
                                                 setGenerationError('Enter a Groq API key first.');
                                                 return;
                                             }
-                                        } catch {
-                                            setGenerationError('Allow browser storage to save your key.');
+                                        } catch (err) {
+                                            setLoading(false);
+                                            setGenerationError(err.message);
                                             return;
                                         }
                                         generateRoadmap();

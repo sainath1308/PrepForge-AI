@@ -108,6 +108,31 @@ async def toggle_bookmark(
 
 from fastapi import APIRouter, Depends, HTTPException, Body, Header, Request
 
+@router.post("/verify-key")
+async def verify_key(
+    x_groq_api_key: str | None = Header(default=None, alias="x-groq-api-key"),
+    current_user: dict = Depends(deps.get_current_user),
+):
+    from groq import AsyncGroq, APIStatusError, APIConnectionError
+    key = (x_groq_api_key or "").strip()
+    if not key.startswith("gsk_") or not key.isascii() or any(c.isspace() for c in key):
+        raise HTTPException(400, "Paste the complete Groq secret beginning with gsk_.")
+    try:
+        async with AsyncGroq(api_key=key, timeout=12, max_retries=0) as client:
+            models = await client.models.list()
+    except APIStatusError as exc:
+        messages = {
+            401: "Groq rejected this key. Copy the full secret at creation, not the masked key or its name.",
+            403: "Groq denied access. Check the key’s project permissions.",
+            429: "Groq is rate limiting requests. Retry shortly.",
+        }
+        raise HTTPException(422 if exc.status_code == 401 else 502,
+            messages.get(exc.status_code, "Groq could not verify the key. Retry shortly.")) from None
+    except APIConnectionError:
+        raise HTTPException(503, "Could not reach Groq. Retry shortly.") from None
+    return {"available": any(m.id == "openai/gpt-oss-120b" for m in models.data)}
+
+
 @router.post("/generate")
 async def generate_roadmap(
     request: Request,

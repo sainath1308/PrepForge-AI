@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Save, Key, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { verifyAndSave } from '../lib/groqKey';
+import { Key, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
@@ -15,14 +16,20 @@ const Settings = () => {
         if (storedKey) setApiKey(storedKey);
     }, []);
 
-    const handleSave = () => {
-        if (apiKey.trim()) {
-            localStorage.setItem('groq_api_key', apiKey.trim());
-        } else {
-            localStorage.removeItem('groq_api_key');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const handleSave = async () => {
+        setBusy(true);
+        setSaved(false);
+        setError('');
+        try {
+            setApiKey(await verifyAndSave(apiKey));
+            setSaved(true);
+        } catch (err) {
+            setError(err.message + ' Saved key unchanged.');
+        } finally {
+            setBusy(false);
         }
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
     };
 
     return (
@@ -45,7 +52,7 @@ const Settings = () => {
                     </div>
                     <p className="text-xs text-text-secondary leading-relaxed">
                         Your API key is stored <strong>locally in your browser</strong>. It is never saved to our database.
-                        It is sent securely to our backend only when generating a roadmap, and is discarded immediately after use.
+                        The backend sends it to Groq for verification and AI requests. Only use a trusted device.
                     </p>
                 </div>
 
@@ -56,7 +63,8 @@ const Settings = () => {
                             type={showKey ? "text" : "password"}
                             placeholder="gsk_..."
                             value={apiKey}
-                            onChange={(e) => setApiKey(e.target.value)}
+                            autoComplete="off" disabled={busy}
+                            onChange={(e) => { setApiKey(e.target.value); setSaved(false); setError(''); }}
                             className="pr-20"
                         />
                         <button
@@ -71,7 +79,8 @@ const Settings = () => {
                     </p>
                 </div>
 
-                <div className="pt-4 flex items-center justify-between">
+                {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+                <div className="pt-4 flex flex-wrap gap-3 items-center justify-between">
                     <div className="flex items-center gap-2 text-sm text-success">
                         {saved && (
                             <motion.span
@@ -79,12 +88,16 @@ const Settings = () => {
                                 animate={{ opacity: 1, x: 0 }}
                                 className="flex items-center gap-1"
                             >
-                                <ShieldCheck className="h-4 w-4" /> Saved securely to browser
+                                <ShieldCheck className="h-4 w-4" /> Verified with Groq and saved in this browser
                             </motion.span>
                         )}
                     </div>
-                    <Button onClick={handleSave} className="w-32">
-                        {saved ? 'Saved!' : 'Save Key'}
+                    <Button variant="outline" disabled={busy} onClick={() => {
+                        localStorage.removeItem('groq_api_key');
+                        setApiKey(''); setError(''); setSaved(false);
+                    }}>Remove key</Button>
+                    <Button disabled={busy} onClick={handleSave}>
+                        {busy ? 'Checking…' : 'Verify & Save'}
                     </Button>
                 </div>
             </Card>
