@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { verifyAndSave } from '../lib/groqKey';
+import { verifyAndSave } from '../lib/geminiKey';
 import { Key, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -12,7 +12,7 @@ const Settings = () => {
     const [saved, setSaved] = useState(false);
 
     useEffect(() => {
-        const storedKey = localStorage.getItem('groq_api_key');
+        const storedKey = sessionStorage.getItem('gemini_api_key');
         if (storedKey) setApiKey(storedKey);
     }, []);
 
@@ -42,7 +42,7 @@ const Settings = () => {
                         <Key className="text-primary h-5 w-5" /> AI Configuration
                     </h2>
                     <p className="text-text-secondary mt-1 text-sm">
-                        To enable truly dynamic roadmap generation, please provide your Groq API Key.
+                        To enable truly dynamic roadmap generation, please provide your Gemini API Key.
                     </p>
                 </div>
 
@@ -51,17 +51,17 @@ const Settings = () => {
                         <AlertTriangle className="h-4 w-4" /> Privacy Note
                     </div>
                     <p className="text-xs text-text-secondary leading-relaxed">
-                        Your API key is stored <strong>locally in your browser</strong>. It is never saved to our database.
-                        The backend sends it to Groq for verification and AI requests. Only use a trusted device.
+                        Your API key is stored <strong>in this tab until sign-out or tab closure</strong>. It is never saved to our database.
+                        The backend sends your key and AI inputs to Google. Avoid sensitive data. Usage is subject to your Google project’s quotas and billing.
                     </p>
                 </div>
 
                 <div className="space-y-3">
-                    <label className="text-sm font-medium">Groq API Key</label>
+                    <label className="text-sm font-medium">Gemini API Key</label>
                     <div className="relative">
                         <Input
                             type={showKey ? "text" : "password"}
-                            placeholder="gsk_..."
+                            placeholder="Paste your Google AI Studio key"
                             value={apiKey}
                             autoComplete="off" disabled={busy}
                             onChange={(e) => { setApiKey(e.target.value); setSaved(false); setError(''); }}
@@ -75,7 +75,7 @@ const Settings = () => {
                         </button>
                     </div>
                     <p className="text-xs text-text-secondary">
-                        Don't have one? <a href="https://console.groq.com/keys" target="_blank" className="text-primary hover:underline">Get a free key here</a>.
+                        Don't have one? <a href="https://aistudio.google.com/apikey" target="_blank" className="text-primary hover:underline">Get a Gemini key</a>.
                     </p>
                 </div>
 
@@ -88,12 +88,12 @@ const Settings = () => {
                                 animate={{ opacity: 1, x: 0 }}
                                 className="flex items-center gap-1"
                             >
-                                <ShieldCheck className="h-4 w-4" /> Verified with Groq and saved in this browser
+                                <ShieldCheck className="h-4 w-4" /> Verified with Gemini and saved in this tab
                             </motion.span>
                         )}
                     </div>
                     <Button variant="outline" disabled={busy} onClick={() => {
-                        localStorage.removeItem('groq_api_key');
+                        sessionStorage.removeItem('gemini_api_key');
                         setApiKey(''); setError(''); setSaved(false);
                     }}>Remove key</Button>
                     <Button disabled={busy} onClick={handleSave}>

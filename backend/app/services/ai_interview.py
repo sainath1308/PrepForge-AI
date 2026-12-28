@@ -1,7 +1,7 @@
 import json
 import logging
 from typing import List, Dict, Any
-from langchain_groq import ChatGroq
+from app.services.gemini import gemini_chat
 from langchain_core.prompts import PromptTemplate
 from datetime import datetime
 
@@ -139,12 +139,7 @@ class AIInterviewService:
             raise e
 
     def _get_llm(self, api_key: str):
-        return ChatGroq(
-            temperature=0.7,
-            groq_api_key=api_key,
-            model_name="openai/gpt-oss-120b",
-            max_tokens=2000
-        )
+        return gemini_chat(api_key)
         
     def _clean_json(self, content: str) -> str:
         """Helper to clean LLM markdown response"""

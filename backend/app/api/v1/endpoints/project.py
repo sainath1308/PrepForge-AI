@@ -8,7 +8,7 @@ router = APIRouter()
 @router.post("/visualize")
 async def project_visualize(
     body: dict = Body(...),
-    x_groq_api_key: str | None = Header(default=None, alias="x-groq-api-key"),
+    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
     db: Any = Depends(get_db)
 ) -> Any:
     """
@@ -19,7 +19,7 @@ async def project_visualize(
         raise HTTPException(status_code=400, detail="Repo URL is required")
         
     try:
-        result = await project_intelligence_service.analyze_project_structure(repo_url, x_groq_api_key)
+        result = await project_intelligence_service.analyze_project_structure(repo_url, x_gemini_api_key)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -27,7 +27,7 @@ async def project_visualize(
 @router.post("/docs")
 async def project_docs(
     body: dict = Body(...),
-    x_groq_api_key: str | None = Header(default=None, alias="x-groq-api-key"),
+    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
     db: Any = Depends(get_db)
 ) -> Any:
     """
@@ -38,7 +38,7 @@ async def project_docs(
         raise HTTPException(status_code=400, detail="Job ID required (from visualize step)")
         
     try:
-        result = await project_intelligence_service.generate_docs(job_id, x_groq_api_key)
+        result = await project_intelligence_service.generate_docs(job_id, x_gemini_api_key)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -46,7 +46,7 @@ async def project_docs(
 @router.post("/generate-openapi")
 async def generate_openapi(
     body: dict = Body(...),
-    x_groq_api_key: str | None = Header(default=None, alias="x-groq-api-key"),
+    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
     db: Any = Depends(get_db)
 ) -> Any:
     """
@@ -57,10 +57,10 @@ async def generate_openapi(
         raise HTTPException(status_code=400, detail="Repo URL is required")
 
     try:
-        if not x_groq_api_key:
+        if not x_gemini_api_key:
              raise HTTPException(status_code=400, detail="API Key required for generation")
              
-        result = await project_intelligence_service.generate_ai_openapi_for_repo(repo_url, x_groq_api_key)
+        result = await project_intelligence_service.generate_ai_openapi_for_repo(repo_url, x_gemini_api_key)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

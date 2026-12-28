@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from langchain_groq import ChatGroq
+from app.services.gemini import gemini_chat
 from langchain_core.prompts import PromptTemplate
 from typing import Optional
 try:
@@ -18,7 +18,7 @@ class AIRoadmapService:
     async def generate_roadmap(self, role: str, days: int, weak_patterns: list[str], api_key: Optional[str] = None) -> dict:
         """
         Generates a NeetCode-style roadmap.
-        If api_key is provided, uses Groq.
+        If api_key is provided, uses Gemini.
         Otherwise, falls back to simulation.
         """
         if not api_key or not api_key.strip():
@@ -26,16 +26,9 @@ class AIRoadmapService:
         return await self._generate_real_ai(role, days, weak_patterns, api_key.strip())
 
     async def _generate_real_ai(self, role, days, weak_patterns, api_key):
-        print(f"DEBUG: Entering _generate_real_ai with Groq model openai/gpt-oss-120b")
-        
-        llm = ChatGroq(
-            temperature=0.7,
-            groq_api_key=api_key,
-            model_name="openai/gpt-oss-120b",
-            timeout=45, max_retries=0, reasoning_effort="low",
-            max_tokens=8000 # Increase token limit for long JSONs
-        )
-        
+        from app.services.gemini import ROADMAP
+        llm = gemini_chat(api_key, schema=ROADMAP, limit=12288)
+
         # NOTE: We use double curly braces {{ }} for JSON structure to escape them in f-strings/PromptTemplate
         prompt_template = """
         You are an expert Software Engineering Placement Mentor with experience in backend, AI/ML, data, and full-stack roles.
@@ -85,7 +78,7 @@ class AIRoadmapService:
         JSON Structure:
         {{
             "title": "{role} Placement Mastery Roadmap",
-            "is_simulated": false,
+
             "description": "A skill-based, tiered roadmap to get you interview-ready.",
             "levels": [
                 {{
@@ -113,26 +106,13 @@ class AIRoadmapService:
         }}
         """
         
-        if weak_patterns:
-            weak_patterns_str = ", ".join(weak_patterns)
-            prompt_template += f"""
-            CRITICAL INSTRUCTION:
-            The user explicitly mentioned these weak areas: {weak_patterns_str}.
-            You MUST include a dedicated track or heavy emphasis on these topics in the 'Beginner' or 'Intermediate' levels.
-            Label them as 'Focus Area' in the description.
-            """
-        
-        prompt = PromptTemplate(
-            template=prompt_template,
-            input_variables=["role"]
-        )
-        
-        chain = prompt | llm.bind(response_format={"type": "json_object"})
-        
-        response = await chain.ainvoke({
-            "role": role
-        })
-        
+        prompt_template += """
+        Fit the scope to {days} preparation days. Give 1-2 skills per track, with one concise resource per skill.
+        Prioritize these focus areas: {focus}. Return only JSON.
+        """
+        chain = PromptTemplate.from_template(prompt_template) | llm
+        response = await chain.ainvoke({"role": role, "days": days, "focus": ", ".join(weak_patterns) or "general preparation"})
+
         content = response.content.strip()
 
         
@@ -170,6 +150,9 @@ class AIRoadmapService:
                             
         if not data.get("levels") or not data.get("title"):
             raise ValueError("Incomplete roadmap")
+        data["is_simulated"] = False
+        data["duration_days"] = days
+        data["target_role"] = role
         return data
 
     async def _enrich_resources(self, data):

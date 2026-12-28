@@ -1,4 +1,4 @@
-import { verifyAndSave } from '../../lib/groqKey';
+import { verifyAndSave } from '../../lib/geminiKey';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -17,7 +17,7 @@ const Roadmap = () => {
     const [loading, setLoading] = useState(false);
 
     const [generationError, setGenerationError] = useState('');
-    const [savedKey, setSavedKey] = useState(() => Boolean(localStorage.getItem('groq_api_key')?.trim()));
+    const [savedKey, setSavedKey] = useState(() => Boolean(sessionStorage.getItem('gemini_api_key')?.trim()));
 
     // Data Stats
     const [roadmap, setRoadmap] = useState(null);
@@ -92,14 +92,14 @@ const Roadmap = () => {
         setLoading(true);
         try {
             setGenerationError('');
-            const apiKey = localStorage.getItem('groq_api_key')?.trim();
+            const apiKey = sessionStorage.getItem('gemini_api_key')?.trim();
             const res = await api.post('/roadmap/generate', {
                 target_role: role,
                 days_remaining: parseInt(days),
                 weak_patterns: weaknesses.split(',').map(s => s.trim()).filter(Boolean),
                 force_regenerate: true
             }, {
-                headers: apiKey ? { 'x-groq-api-key': apiKey } : {}
+                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
             });
             setRoadmap(res.data);
             setStep(2);
@@ -448,20 +448,20 @@ const Roadmap = () => {
                                 <h3 className="text-lg font-bold">Simulation Mode Active</h3>
                             </div>
                             <p className="text-text-secondary mb-4 text-sm">
-                                This is a sample roadmap. {savedKey ? 'A key is saved in this browser. Retry with it or enter a replacement.' : 'Enter your Groq key to generate a personalized roadmap.'}
+                                This is a sample roadmap. {savedKey ? 'A key is saved in this tab. Retry with it or enter a replacement.' : 'Enter your Gemini key to generate a personalized roadmap.'}
                             </p>
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="text-xs font-semibold text-text-secondary uppercase mb-1 block">Groq API Key</label>
+                                    <label className="text-xs font-semibold text-text-secondary uppercase mb-1 block">Gemini API Key</label>
                                     <Input
                                         type="password"
-                                        placeholder="gsk_..."
+                                        placeholder="Paste your Google AI Studio key"
                                         className="w-full font-mono text-sm"
-                                        id="groq-key-input"
+                                        id="gemini-key-input"
                                     />
                                     <p className="text-xs text-text-secondary mt-1">
-                                        Don't have one? <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-primary hover:underline">Get a free key here</a>.
+                                        Don't have one? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-primary hover:underline">Get a Gemini key</a>.
                                     </p>
                                 </div>
 
@@ -474,7 +474,7 @@ const Roadmap = () => {
                                         Dismiss
                                     </Button>
                                     <Button disabled={loading} onClick={async () => {
-                                        const input = document.getElementById('groq-key-input');
+                                        const input = document.getElementById('gemini-key-input');
                                         const key = input.value.trim();
                                         try {
                                             if (key) {
@@ -483,8 +483,8 @@ const Roadmap = () => {
                                                 await verifyAndSave(key);
                                                 setSavedKey(true);
                                                 input.value = '';
-                                            } else if (!localStorage.getItem('groq_api_key')?.trim()) {
-                                                setGenerationError('Enter a Groq API key first.');
+                                            } else if (!sessionStorage.getItem('gemini_api_key')?.trim()) {
+                                                setGenerationError('Enter a Gemini API key first.');
                                                 return;
                                             }
                                         } catch (err) {

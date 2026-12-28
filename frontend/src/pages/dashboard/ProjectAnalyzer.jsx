@@ -31,9 +31,9 @@ const ProjectAnalyzer = () => {
     const handleGenerateSpec = async () => {
         setIsGeneratingSpec(true);
         try {
-            const apiKey = localStorage.getItem('groq_api_key');
+            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/project/generate-openapi', { repo_url: repoUrl }, {
-                headers: apiKey ? { 'x-groq-api-key': apiKey } : {}
+                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
             });
 
             // Merge results
@@ -59,9 +59,9 @@ const ProjectAnalyzer = () => {
         setStatus('schema_loading');
 
         try {
-            const apiKey = localStorage.getItem('groq_api_key');
+            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/project/visualize', { repo_url: repoUrl }, {
-                headers: apiKey ? { 'x-groq-api-key': apiKey } : {}
+                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
             });
 
             setGraphData(res.data.graph_data);
@@ -78,9 +78,9 @@ const ProjectAnalyzer = () => {
     const handleGenerateDocs = async () => {
         setStatus('docs_loading');
         try {
-            const apiKey = localStorage.getItem('groq_api_key');
+            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/project/docs', { job_id: jobId }, {
-                headers: apiKey ? { 'x-groq-api-key': apiKey } : {}
+                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
             });
             setDocs(res.data);
             setStatus('full_complete');

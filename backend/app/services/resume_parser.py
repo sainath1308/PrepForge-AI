@@ -1,7 +1,7 @@
 import json
 import logging
 from typing import Dict, Any
-from langchain_groq import ChatGroq
+from app.services.gemini import gemini_chat
 from langchain_core.prompts import PromptTemplate
 
 logger = logging.getLogger(__name__)
@@ -14,12 +14,7 @@ class ResumeParserService:
         """
         Extracts structured data (Skills, Projects, Experience) from raw resume text.
         """
-        llm = ChatGroq(
-            temperature=0.0, # Strict extraction
-            groq_api_key=api_key,
-            model_name="openai/gpt-oss-120b",
-            max_tokens=4000
-        )
+        llm = gemini_chat(api_key)
         
         prompt_template = """
         You are an expert Technical Recruiter.

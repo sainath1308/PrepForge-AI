@@ -60,6 +60,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = async () => {
+        sessionStorage.removeItem('gemini_api_key');
         try {
             // Auto-cleanup non-bookmarked roadmaps on signout
             await api.delete('/roadmap/cleanup');

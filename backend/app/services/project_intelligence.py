@@ -6,7 +6,7 @@ import json
 import re
 from typing import Dict, Any, List, Optional
 from git import Repo
-from langchain_groq import ChatGroq
+from app.services.gemini import gemini_chat
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +231,7 @@ class DocsGenerator:
 
             if len(structure) > 2000: continue # Don't break loop, just stop adding structure
 
-        chat = ChatGroq(temperature=0.2, groq_api_key=api_key, model_name="openai/gpt-oss-120b")
+        chat = gemini_chat(api_key, json_output=False)
         prompt = f"""
        Act as a Principal Software Engineer and Technical Writer.
 
@@ -352,7 +352,7 @@ Important:
             return None
 
         # 2. LLM Gen
-        chat = ChatGroq(temperature=0.1, groq_api_key=api_key, model_name="openai/gpt-oss-120b")
+        chat = gemini_chat(api_key)
         
         context = "\n".join(candidates)
         prompt = f"""

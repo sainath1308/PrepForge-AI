@@ -10,7 +10,7 @@ python-multipart
 langchain
 langchain_community
 websockets
-langchain-groq
+httpx>=0.27,<1
 pypdf
 GitPython
 pydantic[email]

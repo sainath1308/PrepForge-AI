@@ -110,34 +110,22 @@ from fastapi import APIRouter, Depends, HTTPException, Body, Header, Request
 
 @router.post("/verify-key")
 async def verify_key(
-    x_groq_api_key: str | None = Header(default=None, alias="x-groq-api-key"),
+    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
     current_user: dict = Depends(deps.get_current_user),
 ):
-    from groq import AsyncGroq, APIStatusError, APIConnectionError
-    key = (x_groq_api_key or "").strip()
-    if not key.startswith("gsk_") or not key.isascii() or any(c.isspace() for c in key):
-        raise HTTPException(400, "Paste the complete Groq secret beginning with gsk_.")
+    from app.services.gemini import request, GeminiError
     try:
-        async with AsyncGroq(api_key=key, timeout=12, max_retries=0) as client:
-            models = await client.models.list()
-    except APIStatusError as exc:
-        messages = {
-            401: "Groq rejected this key. Copy the full secret at creation, not the masked key or its name.",
-            403: "Groq denied access. Check the key’s project permissions.",
-            429: "Groq is rate limiting requests. Retry shortly.",
-        }
-        raise HTTPException(422 if exc.status_code == 401 else 502,
-            messages.get(exc.status_code, "Groq could not verify the key. Retry shortly.")) from None
-    except APIConnectionError:
-        raise HTTPException(503, "Could not reach Groq. Retry shortly.") from None
-    return {"available": any(m.id == "openai/gpt-oss-120b" for m in models.data)}
+        model = await request(x_gemini_api_key)
+        return {"available": "generateContent" in model.get("supportedGenerationMethods", [])}
+    except GeminiError as exc:
+        raise HTTPException(429 if exc.status_code == 429 else 422, str(exc)) from None
 
 
 @router.post("/generate")
 async def generate_roadmap(
     request: Request,
     body: dict = Body(...),
-    x_groq_api_key: str | None = Header(default=None, alias="x-groq-api-key"),
+    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
     db: Any = Depends(get_db),
     current_user: dict = Depends(deps.get_current_user)
 ) -> Any:
@@ -174,21 +162,15 @@ async def generate_roadmap(
         #         existing_roadmap["_id"] = str(existing_roadmap["_id"])
         #         return existing_roadmap
 
-        # 2. Generate via AI Service (Passing Groq Key)
+        # 2. Generate via AI Service (Passing Gemini Key)
         try:
             roadmap_data = await ai_service.generate_roadmap(
-                target_role, days_remaining, weak_patterns, api_key=x_groq_api_key)
+                target_role, days_remaining, weak_patterns, api_key=x_gemini_api_key)
         except Exception as exc:
-            code = getattr(exc, "status_code", None)
-            messages = {
-                401: "Groq rejected the key. Replace it in Settings.",
-                403: "Groq denied access. Check your project permissions.",
-                404: "The selected Groq model is unavailable to this project.",
-                429: "Groq rate limit reached. Wait a minute and retry.",
-                413: "Request too large for the Groq plan. Try fewer topics.",
-            }
-            raise HTTPException(status_code=429 if code == 429 else 502,
-                detail=messages.get(code, "Could not generate a complete roadmap. Please retry.")) from None
+            from app.services.gemini import GeminiError
+            if isinstance(exc, GeminiError):
+                raise HTTPException(429 if exc.status_code == 429 else 502, str(exc)) from None
+            raise HTTPException(502, "Incomplete roadmap. Please retry.") from None
 
         # 3. Persist to DB
         roadmap_doc = {
