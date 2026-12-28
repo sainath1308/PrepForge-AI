@@ -61,6 +61,8 @@ export const AuthProvider = ({ children }) => {
 
     const logout = async () => {
         sessionStorage.removeItem('gemini_api_key');
+        sessionStorage.removeItem('openrouter_api_key');
+        sessionStorage.removeItem('ai_provider');
         try {
             // Auto-cleanup non-bookmarked roadmaps on signout
             await api.delete('/roadmap/cleanup');

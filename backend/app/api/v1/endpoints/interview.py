@@ -1,3 +1,4 @@
+from app.services.provider import selected_key
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Body, Header, UploadFile, File
 from app.core.database import get_db
@@ -12,13 +13,13 @@ router = APIRouter()
 @router.post("/resume/upload")
 async def upload_resume(
     file: UploadFile = File(...),
-    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
+    ai_key: str | None = Depends(selected_key),
 ) -> Any:
     """
     Upload and parse a PDF resume. Returns extracted text and structured context.
     """
-    if not x_gemini_api_key:
-         raise HTTPException(status_code=400, detail="Gemini API Key (x-gemini-api-key) header is required")
+    if not ai_key:
+         raise HTTPException(status_code=400, detail="Choose an AI provider and save a key in Settings.")
 
     if not file.filename.endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
@@ -31,7 +32,7 @@ async def upload_resume(
         resume_text = resume_parser_service.extract_text_from_pdf(file_stream)
         
         # 2. Parse with AI
-        resume_context = await resume_parser_service.parse_resume(resume_text, x_gemini_api_key)
+        resume_context = await resume_parser_service.parse_resume(resume_text, ai_key)
         
         return {
             "resume_text": resume_text,
@@ -43,7 +44,7 @@ async def upload_resume(
 @router.post("/start")
 async def start_interview(
     body: dict = Body(...),
-    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
+    ai_key: str | None = Depends(selected_key),
     db: Any = Depends(get_db),
     current_user: dict = Depends(deps.get_current_user)
 ) -> Any:
@@ -60,7 +61,7 @@ async def start_interview(
     # 1. Parse Resume if provided AND context is missing
     if resume_text and not resume_context and len(resume_text.strip()) > 50:
         try:
-            resume_context = await resume_parser_service.parse_resume(resume_text, x_gemini_api_key)
+            resume_context = await resume_parser_service.parse_resume(resume_text, ai_key)
         except Exception as e:
             print(f"Resume parsing failed: {e}")
             # Continue without resume if parsing fails (graceful degradation)
@@ -74,7 +75,7 @@ async def start_interview(
             role=role, 
             company=company, 
             type=interview_type,
-            api_key=x_gemini_api_key,
+            api_key=ai_key,
             resume_context=resume_context
         )
     except Exception as e:
@@ -111,7 +112,7 @@ async def start_interview(
 async def reply_to_interview(
     session_id: str,
     body: dict = Body(...),
-    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
+    ai_key: str | None = Depends(selected_key),
     db: Any = Depends(get_db),
     current_user: dict = Depends(deps.get_current_user)
 ) -> Any:
@@ -148,7 +149,7 @@ async def reply_to_interview(
             last_answer=user_answer,
             role=session["role"],
             company=session["company"],
-            api_key=x_gemini_api_key,
+            api_key=ai_key,
             resume_context=session.get("resume_context") # Pass persisted context
         )
     except Exception as e:

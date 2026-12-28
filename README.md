@@ -11,7 +11,7 @@ PrepForge AI helps job seekers plan their study time, practise interviews and re
 
 ## Stack
 
-React, Vite, Tailwind CSS and Recharts power the interface. FastAPI handles authentication and application requests. PyMongo connects to MongoDB, and LangChain integrates with Gemini.
+React, Vite, Tailwind CSS and Recharts power the interface. FastAPI handles authentication and application requests. PyMongo connects to MongoDB, and LangChain integrates with OpenRouter and Gemini.
 
 ## Run locally
 
@@ -42,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173 and register a test account to verify database access. Enter a Gemini key in Settings to use live AI features. The key is stored in browser session storage, so use a trusted device.
+Open http://localhost:5173 and register a test account to verify database access. In Settings, verify an [OpenRouter key](https://openrouter.ai/settings/keys) to use `openrouter/free`. Model availability and rate limits vary. Gemini is optional and uses your Google project billing settings. No automatic switching occurs. You can preview a sample roadmap without a key. The key is stored in browser session storage, so use a trusted device.
 
 ## Deployment
 

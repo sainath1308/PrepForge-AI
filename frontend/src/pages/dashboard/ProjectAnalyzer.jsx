@@ -1,3 +1,4 @@
+import { aiHeaders } from '../../lib/aiKey';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Loader2, Code2, Layers, BookOpen, MessageSquare, UserCheck, Play, BrainCircuit, CheckCircle, FileText, Download, Copy, Check, AlertTriangle, Wand2 } from 'lucide-react';
@@ -31,9 +32,8 @@ const ProjectAnalyzer = () => {
     const handleGenerateSpec = async () => {
         setIsGeneratingSpec(true);
         try {
-            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/project/generate-openapi', { repo_url: repoUrl }, {
-                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
+                headers: aiHeaders()
             });
 
             // Merge results
@@ -59,9 +59,8 @@ const ProjectAnalyzer = () => {
         setStatus('schema_loading');
 
         try {
-            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/project/visualize', { repo_url: repoUrl }, {
-                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
+                headers: aiHeaders()
             });
 
             setGraphData(res.data.graph_data);
@@ -78,9 +77,8 @@ const ProjectAnalyzer = () => {
     const handleGenerateDocs = async () => {
         setStatus('docs_loading');
         try {
-            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/project/docs', { job_id: jobId }, {
-                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
+                headers: aiHeaders()
             });
             setDocs(res.data);
             setStatus('full_complete');

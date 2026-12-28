@@ -1,3 +1,4 @@
+from app.services.provider import selected_key
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Body, Header
 from app.core import security
@@ -110,13 +111,12 @@ from fastapi import APIRouter, Depends, HTTPException, Body, Header, Request
 
 @router.post("/verify-key")
 async def verify_key(
-    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
+    ai_key: str | None = Depends(selected_key),
     current_user: dict = Depends(deps.get_current_user),
 ):
-    from app.services.gemini import request, GeminiError
+    from app.services.provider import verify_provider, GeminiError
     try:
-        model = await request(x_gemini_api_key)
-        return {"available": "generateContent" in model.get("supportedGenerationMethods", [])}
+        return {"available": await verify_provider(ai_key)}
     except GeminiError as exc:
         raise HTTPException(429 if exc.status_code == 429 else 422, str(exc)) from None
 
@@ -125,7 +125,7 @@ async def verify_key(
 async def generate_roadmap(
     request: Request,
     body: dict = Body(...),
-    x_gemini_api_key: str | None = Header(default=None, alias="x-gemini-api-key"),
+    ai_key: str | None = Depends(selected_key),
     db: Any = Depends(get_db),
     current_user: dict = Depends(deps.get_current_user)
 ) -> Any:
@@ -162,10 +162,15 @@ async def generate_roadmap(
         #         existing_roadmap["_id"] = str(existing_roadmap["_id"])
         #         return existing_roadmap
 
-        # 2. Generate via AI Service (Passing Gemini Key)
+        # Preview is ephemeral. Never replace a saved roadmap with a sample.
+        if body.get("preview") is True:
+            sample = await ai_service.generate_roadmap(target_role, days_remaining, weak_patterns)
+            return {**sample, "is_simulated": True, "duration_days": days_remaining}
+        if not ai_key:
+            raise HTTPException(400, "Save an AI key in Settings or view a sample.")
         try:
             roadmap_data = await ai_service.generate_roadmap(
-                target_role, days_remaining, weak_patterns, api_key=x_gemini_api_key)
+                target_role, days_remaining, weak_patterns, api_key=ai_key)
         except Exception as exc:
             from app.services.gemini import GeminiError
             if isinstance(exc, GeminiError):

@@ -1,7 +1,7 @@
 import json
 import logging
 from typing import Dict, Any
-from app.services.gemini import gemini_chat
+from app.services.provider import ai_chat
 from langchain_core.prompts import PromptTemplate
 
 logger = logging.getLogger(__name__)
@@ -14,7 +14,7 @@ class ResumeParserService:
         """
         Extracts structured data (Skills, Projects, Experience) from raw resume text.
         """
-        llm = gemini_chat(api_key)
+        llm = ai_chat(api_key)
         
         prompt_template = """
         You are an expert Technical Recruiter.

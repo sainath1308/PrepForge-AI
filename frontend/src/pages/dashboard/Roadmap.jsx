@@ -1,8 +1,8 @@
-import { verifyAndSave } from '../../lib/geminiKey';
+import { aiHeaders, activeProvider, providers } from '../../lib/aiKey';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Layers, Calendar, AlertCircle, CheckCircle2, ChevronRight, Lock, PlayCircle, Map } from 'lucide-react';
+import { Layers, Calendar, CheckCircle2, ChevronRight, Lock, PlayCircle, Map } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -17,7 +17,8 @@ const Roadmap = () => {
     const [loading, setLoading] = useState(false);
 
     const [generationError, setGenerationError] = useState('');
-    const [savedKey, setSavedKey] = useState(() => Boolean(sessionStorage.getItem('gemini_api_key')?.trim()));
+    const hasKey = Boolean(Object.keys(aiHeaders()).length);
+    const providerLabel = providers[activeProvider()].label;
 
     // Data Stats
     const [roadmap, setRoadmap] = useState(null);
@@ -88,18 +89,18 @@ const Roadmap = () => {
     // Derived state for unsaved changes (more robust than flag)
     const hasUnsavedChanges = JSON.stringify(solvedIds.sort()) !== JSON.stringify(initialSolvedIds.sort());
 
-    const generateRoadmap = async () => {
+    const generateRoadmap = async (preview = false) => {
         setLoading(true);
         try {
             setGenerationError('');
-            const apiKey = sessionStorage.getItem('gemini_api_key')?.trim();
+
             const res = await api.post('/roadmap/generate', {
                 target_role: role,
                 days_remaining: parseInt(days),
                 weak_patterns: weaknesses.split(',').map(s => s.trim()).filter(Boolean),
-                force_regenerate: true
+                preview, force_regenerate: true
             }, {
-                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
+                headers: preview ? {} : aiHeaders()
             });
             setRoadmap(res.data);
             setStep(2);
@@ -240,12 +241,16 @@ const Roadmap = () => {
                 </div>
 
                 {generationError && <p role="alert" className="text-red-400">{generationError} <Link className="underline" to="/dashboard/settings">Check key in Settings</Link></p>}
-                <div className="mt-10 flex justify-center">
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+                    <Link className="text-primary underline" to="/dashboard/settings">{hasKey ? providerLabel + ' · Change provider' : 'Set up OpenRouter in Settings'}</Link>
+                    <Button variant="outline" disabled={loading} onClick={() => generateRoadmap(true)}>View sample · No key</Button>
+                </div>
+                <div className="mt-4 flex justify-center">
                     <Button
                         size="lg"
                         className="w-full md:w-auto md:min-w-[300px] text-lg h-14 shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-display"
-                        onClick={generateRoadmap}
-                        disabled={loading}
+                        onClick={() => generateRoadmap(false)}
+                        disabled={!hasKey || loading}
                     >
                         {loading ? (
                             <span className="flex items-center gap-2">
@@ -265,11 +270,12 @@ const Roadmap = () => {
 
     return (
         <div className="max-w-5xl mx-auto space-y-8">
+            {roadmap?.is_simulated && <p className="text-sm text-text-secondary">Sample curriculum · No AI request made. <Link className="text-primary underline" to="/dashboard/settings">Set up AI</Link></p>}
             <div className="flex items-center justify-between sticky top-0 bg-background/95 backdrop-blur z-10 py-4 border-b border-border/50">
                 <div>
                     <h1 className="text-2xl font-display font-bold flex items-center gap-3">
                         {roadmap?.title}
-                        <button
+                        {roadmap?._id && <button
                             onClick={async () => {
                                 try {
                                     const newStatus = !roadmap.is_bookmarked;
@@ -284,7 +290,7 @@ const Roadmap = () => {
                             title={roadmap?.is_bookmarked ? "Bookmarked" : "Bookmark this roadmap"}
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill={roadmap?.is_bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-star"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
-                        </button>
+                        </button>}
                     </h1>
                     <div className="flex gap-4 items-center">
                         <p className="text-text-secondary text-sm flex items-center gap-2">
@@ -438,70 +444,6 @@ const Roadmap = () => {
             </div>
 
 
-            {/* API Key Modal */}
-            {
-                roadmap?.is_simulated && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-                        <Card className="max-w-md w-full p-6 shadow-2xl border-primary/50">
-                            <div className="flex items-center gap-3 mb-4 text-warning">
-                                <AlertCircle className="h-6 w-6" />
-                                <h3 className="text-lg font-bold">Simulation Mode Active</h3>
-                            </div>
-                            <p className="text-text-secondary mb-4 text-sm">
-                                This is a sample roadmap. {savedKey ? 'A key is saved in this tab. Retry with it or enter a replacement.' : 'Enter your Gemini key to generate a personalized roadmap.'}
-                            </p>
-
-                            <div className="space-y-4">
-                                <div>
-                                    <label className="text-xs font-semibold text-text-secondary uppercase mb-1 block">Gemini API Key</label>
-                                    <Input
-                                        type="password"
-                                        placeholder="Paste your Google AI Studio key"
-                                        className="w-full font-mono text-sm"
-                                        id="gemini-key-input"
-                                    />
-                                    <p className="text-xs text-text-secondary mt-1">
-                                        Don't have one? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-primary hover:underline">Get a Gemini key</a>.
-                                    </p>
-                                </div>
-
-                                {generationError && <p role="alert" className="text-sm text-red-400">{generationError} <Link className="underline" to="/dashboard/settings">Check key in Settings</Link></p>}
-                                <div className="flex gap-3 justify-end">
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => setRoadmap(prev => ({ ...prev, is_simulated: false }))}
-                                    >
-                                        Dismiss
-                                    </Button>
-                                    <Button disabled={loading} onClick={async () => {
-                                        const input = document.getElementById('gemini-key-input');
-                                        const key = input.value.trim();
-                                        try {
-                                            if (key) {
-                                                setLoading(true);
-                                                setGenerationError('');
-                                                await verifyAndSave(key);
-                                                setSavedKey(true);
-                                                input.value = '';
-                                            } else if (!sessionStorage.getItem('gemini_api_key')?.trim()) {
-                                                setGenerationError('Enter a Gemini API key first.');
-                                                return;
-                                            }
-                                        } catch (err) {
-                                            setLoading(false);
-                                            setGenerationError(err.message);
-                                            return;
-                                        }
-                                        generateRoadmap();
-                                    }}>
-                                        {loading ? 'Generating…' : savedKey ? 'Regenerate' : 'Save & Regenerate'}
-                                    </Button>
-                                </div>
-                            </div>
-                        </Card>
-                    </div>
-                )
-            }
         </div>
     );
 };

@@ -1,7 +1,7 @@
 import json
 import logging
 from typing import List, Dict, Any
-from app.services.gemini import gemini_chat
+from app.services.provider import ai_chat
 from langchain_core.prompts import PromptTemplate
 from datetime import datetime
 
@@ -139,7 +139,7 @@ class AIInterviewService:
             raise e
 
     def _get_llm(self, api_key: str):
-        return gemini_chat(api_key)
+        return ai_chat(api_key)
         
     def _clean_json(self, content: str) -> str:
         """Helper to clean LLM markdown response"""

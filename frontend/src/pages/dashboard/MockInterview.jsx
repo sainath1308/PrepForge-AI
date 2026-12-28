@@ -1,3 +1,4 @@
+import { aiHeaders } from '../../lib/aiKey';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, User, Bot, Play, Award, Loader2, Sparkles, StopCircle, FileText, UploadCloud, CheckCircle, AlertCircle } from 'lucide-react';
@@ -54,11 +55,10 @@ const MockInterview = () => {
         formData.append('file', file);
 
         try {
-            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post('/interview/resume/upload', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data',
-                    ...(apiKey ? { 'x-gemini-api-key': apiKey } : {})
+                    ...(aiHeaders())
                 }
             });
             setResumeText(res.data.resume_text);
@@ -74,7 +74,6 @@ const MockInterview = () => {
     const startSession = async () => {
         setLoading(true);
         try {
-            const apiKey = sessionStorage.getItem('gemini_api_key');
 
             const payload = { ...config };
             if (useResume) {
@@ -83,7 +82,7 @@ const MockInterview = () => {
             }
 
             const res = await api.post('/interview/start', payload, {
-                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
+                headers: aiHeaders()
             });
 
             setSessionId(res.data.session_id);
@@ -110,11 +109,10 @@ const MockInterview = () => {
         setLoading(true);
 
         try {
-            const apiKey = sessionStorage.getItem('gemini_api_key');
             const res = await api.post(`/interview/${sessionId}/reply`, {
                 answer: userMsg.text
             }, {
-                headers: apiKey ? { 'x-gemini-api-key': apiKey } : {}
+                headers: aiHeaders()
             });
 
             const aiMsg = {

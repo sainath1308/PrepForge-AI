@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from app.services.gemini import gemini_chat
+from app.services.provider import ai_chat
 from langchain_core.prompts import PromptTemplate
 from typing import Optional
 try:
@@ -18,7 +18,7 @@ class AIRoadmapService:
     async def generate_roadmap(self, role: str, days: int, weak_patterns: list[str], api_key: Optional[str] = None) -> dict:
         """
         Generates a NeetCode-style roadmap.
-        If api_key is provided, uses Gemini.
+        If api_key is provided, uses the selected provider.
         Otherwise, falls back to simulation.
         """
         if not api_key or not api_key.strip():
@@ -27,7 +27,7 @@ class AIRoadmapService:
 
     async def _generate_real_ai(self, role, days, weak_patterns, api_key):
         from app.services.gemini import ROADMAP
-        llm = gemini_chat(api_key, schema=ROADMAP, limit=12288)
+        llm = ai_chat(api_key, schema=ROADMAP, limit=12288)
 
         # NOTE: We use double curly braces {{ }} for JSON structure to escape them in f-strings/PromptTemplate
         prompt_template = """
@@ -133,6 +133,18 @@ class AIRoadmapService:
                 content = content[:-3]
              data = json.loads(content)
              
+        if (not isinstance(data, dict) or not isinstance(data.get("levels"), list)
+                or not data["levels"] or not isinstance(data.get("title"), str)):
+            raise ValueError("Invalid roadmap")
+        for level in data["levels"]:
+            if not level.get("tracks") or not level.get("name"):
+                raise ValueError("Missing roadmap tracks")
+            for track in level["tracks"]:
+                if not track.get("skills") or not track.get("category"):
+                    raise ValueError("Missing roadmap skills")
+                for skill in track["skills"]:
+                    if not skill.get("name") or not isinstance(skill.get("resources"), list):
+                        raise ValueError("Missing skill resources")
         # ENFORCE IDs
         if data and "levels" in data:
             try:
