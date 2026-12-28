@@ -14,6 +14,33 @@ class GeminiError(Exception):
         super().__init__(detail)
 
 
+def denial_message(response):
+    """Only show allowlisted explanations. Never forward Google's raw body."""
+    try:
+        error = response.json()["error"]
+        message = str(error.get("message", "")).lower()
+        reasons = {str(item.get("reason", "")) for item in error.get("details", []) if isinstance(item, dict)}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        message, reasons = "", set()
+    if "FREE_TIER_VERIFICATION_REQUIRED" in reasons or "verification needed" in message or "verify your account" in message:
+        return "Google requires account verification. Complete verification in Google AI Studio."
+    if "leaked" in message:
+        return "Google flagged this key as leaked. Revoke it and create a replacement in AI Studio."
+    if "free tier" in message and any(word in message for word in ("not available", "unavailable", "not eligible", "restricted")):
+        return "Google reports that this project cannot use the Gemini free tier. Check its status in AI Studio."
+    if "SERVICE_DISABLED" in reasons:
+        return "The Generative Language API is disabled for this Google Cloud project."
+    if "API_KEY_HTTP_REFERRER_BLOCKED" in reasons:
+        return "The key restricts browser referrers. PrepForge calls Gemini from its Render server."
+    if "API_KEY_IP_ADDRESS_BLOCKED" in reasons:
+        return "The key’s IP restrictions block this Render server."
+    if "API_KEY_SERVICE_BLOCKED" in reasons or "API_KEY_METHOD_BLOCKED" in reasons:
+        return "Check the key’s API restrictions for Generative Language API access in Google Cloud."
+    if "billing" in message or "payment" in message:
+        return "Google reports a billing issue. Review the project status in AI Studio."
+    return "Google denied access (403). Check project status in AI Studio and key permissions in Google Cloud."
+
+
 async def request(key, payload=None):
     key = (key or "").strip()
     if not key or not key.isascii() or key.startswith("gsk_") or any(not 33 <= ord(c) <= 126 for c in key):
@@ -28,10 +55,11 @@ async def request(key, payload=None):
     except httpx.RequestError:
         raise GeminiError(503, "Gemini did not respond. Retry shortly.") from None
     if not response.is_success:
+        if response.status_code == 403:
+            raise GeminiError(403, denial_message(response))
         messages = {
             400: "Gemini rejected the request. Check your API key and request settings.",
             401: "Gemini rejected the key. Replace it in Settings.",
-            403: "Gemini denied access. Check project permissions and key restrictions.",
             404: "Gemini model unavailable. Check model access.",
             429: "Gemini quota reached. Check your project limits or try again later.",
         }
