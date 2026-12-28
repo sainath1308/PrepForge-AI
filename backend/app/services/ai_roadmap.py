@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from langchain_groq import ChatGroq
@@ -20,34 +21,18 @@ class AIRoadmapService:
         If api_key is provided, uses Groq.
         Otherwise, falls back to simulation.
         """
-        if api_key:
-            try:
-                print(f"DEBUG: Attempting Real AI Generation for {role} using Groq. Key Length: {len(api_key)}")
-                logger.info(f"Generating real AI roadmap for role: {role}")
-                return await self._generate_real_ai(role, days, weak_patterns, api_key)
-            except Exception as e:
-                # Log to file for agent to read
-                import traceback
-                with open("ai_error.log", "w") as f:
-                    f.write(traceback.format_exc())
-                
-                print(f"DEBUG: Real AI Generation Failed: {e}")
-                logger.error(f"AI Generation failed: {e}")
-                logger.info("Falling back to simulation.")
-                return self._get_simulated_response(role, weak_patterns)
-                
-        else:
-            print("DEBUG: No API Key found. Using Simulation.")
-            logger.info("No API Key provided. Using simulation mode.")
+        if not api_key or not api_key.strip():
             return self._get_simulated_response(role, weak_patterns)
+        return await self._generate_real_ai(role, days, weak_patterns, api_key.strip())
 
     async def _generate_real_ai(self, role, days, weak_patterns, api_key):
-        print(f"DEBUG: Entering _generate_real_ai with Groq model llama-3.3-70b-versatile")
+        print(f"DEBUG: Entering _generate_real_ai with Groq model openai/gpt-oss-120b")
         
         llm = ChatGroq(
             temperature=0.7,
             groq_api_key=api_key,
-            model_name="llama-3.3-70b-versatile",
+            model_name="openai/gpt-oss-120b",
+            timeout=45, max_retries=0, reasoning_effort="low",
             max_tokens=8000 # Increase token limit for long JSONs
         )
         
@@ -142,14 +127,14 @@ class AIRoadmapService:
             input_variables=["role"]
         )
         
-        chain = prompt | llm
+        chain = prompt | llm.bind(response_format={"type": "json_object"})
         
         response = await chain.ainvoke({
             "role": role
         })
         
         content = response.content.strip()
-        print(f"DEBUG: Raw LLM Response: {content[:500]}...")
+
         
         import re
         data = None
@@ -170,14 +155,21 @@ class AIRoadmapService:
              
         # ENFORCE IDs
         if data and "levels" in data:
-            data = await self._enrich_resources(data) # Changed name to generic enrichment
+            try:
+                await asyncio.wait_for(self._enrich_resources(data), timeout=6)
+            except asyncio.TimeoutError:
+                logger.info("Using search links for remaining resources")
             for level in data["levels"]:
                 for track in level.get("tracks", []):
                     for skill in track.get("skills", []):
+                        for resource in skill.get("resources", []):
+                            resource["url"] = self._sanitize_url(resource.get("url", ""))
                         if "id" not in skill or not skill["id"]:
                             slug = skill.get("name", "unknown").lower().replace(" & ", "-").replace(" ", "-")
                             skill["id"] = slug
                             
+        if not data.get("levels") or not data.get("title"):
+            raise ValueError("Incomplete roadmap")
         return data
 
     async def _enrich_resources(self, data):

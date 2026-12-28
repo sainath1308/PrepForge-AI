@@ -15,6 +15,9 @@ const Roadmap = () => {
     const [step, setStep] = useState(0); // 0: Initial Load, 1: Form, 2: Result
     const [loading, setLoading] = useState(false);
 
+    const [generationError, setGenerationError] = useState('');
+    const [savedKey, setSavedKey] = useState(() => Boolean(localStorage.getItem('groq_api_key')?.trim()));
+
     // Data Stats
     const [roadmap, setRoadmap] = useState(null);
     const [solvedIds, setSolvedIds] = useState([]);
@@ -87,8 +90,8 @@ const Roadmap = () => {
     const generateRoadmap = async () => {
         setLoading(true);
         try {
-            const apiKey = localStorage.getItem('groq_api_key');
-            console.log(apiKey)
+            setGenerationError('');
+            const apiKey = localStorage.getItem('groq_api_key')?.trim();
             const res = await api.post('/roadmap/generate', {
                 target_role: role,
                 days_remaining: parseInt(days),
@@ -100,7 +103,8 @@ const Roadmap = () => {
             setRoadmap(res.data);
             setStep(2);
         } catch (error) {
-            console.error("Failed to generate roadmap", error);
+            const detail = error.response?.data?.detail;
+            setGenerationError(typeof detail === 'string' ? detail : 'Generation failed. Check your connection and retry.');
         } finally {
             setLoading(false);
         }
@@ -234,6 +238,7 @@ const Roadmap = () => {
                     </div>
                 </div>
 
+                {generationError && <p role="alert" className="text-red-400">{generationError}</p>}
                 <div className="mt-10 flex justify-center">
                     <Button
                         size="lg"
@@ -442,8 +447,7 @@ const Roadmap = () => {
                                 <h3 className="text-lg font-bold">Simulation Mode Active</h3>
                             </div>
                             <p className="text-text-secondary mb-4 text-sm">
-                                You are viewing a generic roadmap because no valid API Key was found.
-                                For a personalized AI-generated curriculum, please enter your Groq API Key.
+                                This is a sample roadmap. {savedKey ? 'A key is saved in this browser. Retry with it or enter a replacement.' : 'Enter your Groq key to generate a personalized roadmap.'}
                             </p>
 
                             <div className="space-y-4">
@@ -460,6 +464,7 @@ const Roadmap = () => {
                                     </p>
                                 </div>
 
+                                {generationError && <p role="alert" className="text-sm text-red-400">{generationError}</p>}
                                 <div className="flex gap-3 justify-end">
                                     <Button
                                         variant="outline"
@@ -467,15 +472,25 @@ const Roadmap = () => {
                                     >
                                         Dismiss
                                     </Button>
-                                    <Button onClick={() => {
-                                        const key = document.getElementById('groq-key-input').value;
-                                        if (key) {
-                                            localStorage.setItem('groq_api_key', key);
-                                            // Trigger regeneration
-                                            generateRoadmap();
+                                    <Button disabled={loading} onClick={() => {
+                                        const input = document.getElementById('groq-key-input');
+                                        const key = input.value.trim();
+                                        try {
+                                            if (key) {
+                                                localStorage.setItem('groq_api_key', key);
+                                                setSavedKey(true);
+                                                input.value = '';
+                                            } else if (!localStorage.getItem('groq_api_key')?.trim()) {
+                                                setGenerationError('Enter a Groq API key first.');
+                                                return;
+                                            }
+                                        } catch {
+                                            setGenerationError('Allow browser storage to save your key.');
+                                            return;
                                         }
+                                        generateRoadmap();
                                     }}>
-                                        Save & Regenerate
+                                        {loading ? 'Generating…' : savedKey ? 'Regenerate' : 'Save & Regenerate'}
                                     </Button>
                                 </div>
                             </div>

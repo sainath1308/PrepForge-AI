@@ -116,7 +116,6 @@ async def generate_roadmap(
     db: Any = Depends(get_db),
     current_user: dict = Depends(deps.get_current_user)
 ) -> Any:
-    print("DEBUG: All Headers:", request.headers)
     
     try:
         """
@@ -136,7 +135,6 @@ async def generate_roadmap(
         user_id = str(current_user["_id"])
 
         print(f"DEBUG: Endpoint /generate hit. Params: role={target_role}, force={force_regenerate}")
-        print(f"DEBUG: x_groq_api_key received: {'YES' if x_groq_api_key else 'NO'} (Value: {x_groq_api_key[:5] + '...' if x_groq_api_key else 'None'})")
 
         # 1. Check Cache (Disabled for debugging)
         # if not force_regenerate:
@@ -152,8 +150,21 @@ async def generate_roadmap(
         #         return existing_roadmap
 
         # 2. Generate via AI Service (Passing Groq Key)
-        roadmap_data = await ai_service.generate_roadmap(target_role, days_remaining, weak_patterns, api_key=x_groq_api_key)
-        
+        try:
+            roadmap_data = await ai_service.generate_roadmap(
+                target_role, days_remaining, weak_patterns, api_key=x_groq_api_key)
+        except Exception as exc:
+            code = getattr(exc, "status_code", None)
+            messages = {
+                401: "Groq rejected the key. Replace it in Settings.",
+                403: "Groq denied access. Check your project permissions.",
+                404: "The selected Groq model is unavailable to this project.",
+                429: "Groq rate limit reached. Wait a minute and retry.",
+                413: "Request too large for the Groq plan. Try fewer topics.",
+            }
+            raise HTTPException(status_code=429 if code == 429 else 502,
+                detail=messages.get(code, "Could not generate a complete roadmap. Please retry.")) from None
+
         # 3. Persist to DB
         roadmap_doc = {
             "user_id": user_id,
@@ -178,11 +189,10 @@ async def generate_roadmap(
         roadmap_data["_id"] = str(final_doc["_id"])
         roadmap_data["is_bookmarked"] = final_doc.get("is_bookmarked", False)
         return roadmap_data
-    except Exception as e:
-        import traceback
-        print(f"ERROR IN GENERATE ROADMAP: {e}")
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=500, detail="Unable to save the roadmap. Please retry.") from None
 
 @router.delete("/cleanup")
 async def cleanup_non_bookmarked(

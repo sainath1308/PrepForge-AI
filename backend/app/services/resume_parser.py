@@ -17,7 +17,7 @@ class ResumeParserService:
         llm = ChatGroq(
             temperature=0.0, # Strict extraction
             groq_api_key=api_key,
-            model_name="llama-3.3-70b-versatile",
+            model_name="openai/gpt-oss-120b",
             max_tokens=4000
         )
         
